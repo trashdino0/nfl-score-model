@@ -142,7 +142,9 @@ def _verdict(diff: dict, higher_is_better: bool = False) -> str:
     return "improved" if better else "regressed"
 
 
-def run_legacy(base: str, season: int, weeks: list[int], data: Path, tmp: Path) -> pd.DataFrame:
+def run_legacy(
+    base: str, season: int, weeks: list[int], data: Path, tmp: Path
+) -> pd.DataFrame:
     worktree = tmp / "legacy"
     subprocess.run(
         ["git", "worktree", "add", "--detach", "--force", str(worktree), base],
@@ -289,8 +291,14 @@ def build_report(base: str, season: int) -> tuple[str, pd.DataFrame]:
         ("Brier (win prob)", (p_old - y) ** 2, (p_new - y) ** 2),
         (
             "Log loss (win prob)",
-            -(y * np.log(p_old.clip(1e-9, 1 - 1e-9)) + (1 - y) * np.log((1 - p_old).clip(1e-9, 1 - 1e-9))),
-            -(y * np.log(p_new.clip(1e-9, 1 - 1e-9)) + (1 - y) * np.log((1 - p_new).clip(1e-9, 1 - 1e-9))),
+            -(
+                y * np.log(p_old.clip(1e-9, 1 - 1e-9))
+                + (1 - y) * np.log((1 - p_old).clip(1e-9, 1 - 1e-9))
+            ),
+            -(
+                y * np.log(p_new.clip(1e-9, 1 - 1e-9))
+                + (1 - y) * np.log((1 - p_new).clip(1e-9, 1 - 1e-9))
+            ),
         ),
     ]:
         diff = paired_bootstrap_diff(new_loss, old_loss, np.mean)
@@ -356,9 +364,7 @@ def build_report(base: str, season: int) -> tuple[str, pd.DataFrame]:
             }
         )
 
-    cov_old = _coverage(
-        old["old_home_low"], old["old_home_high"], old["home_score"]
-    )
+    cov_old = _coverage(old["old_home_low"], old["old_home_high"], old["home_score"])
     cov_new = _coverage(
         cur["pred_home_score_low"], cur["pred_home_score_high"], cur["home_score"]
     )
@@ -395,7 +401,8 @@ def build_report(base: str, season: int) -> tuple[str, pd.DataFrame]:
     tested = [
         r
         for r in rows
-        if r["verdict"] in {"improved", "regressed", "no detectable change", "unchanged"}
+        if r["verdict"]
+        in {"improved", "regressed", "no detectable change", "unchanged"}
     ]
     moved = [r for r in tested if r["verdict"] in {"improved", "regressed"}]
     summary = (
@@ -404,9 +411,7 @@ def build_report(base: str, season: int) -> tuple[str, pd.DataFrame]:
         else f"**Summary:** none of the {len(tested)} tested metrics moved beyond noise"
     )
     if moved:
-        summary += " — " + "; ".join(
-            f"{r['metric']} {r['verdict']}" for r in moved
-        )
+        summary += " — " + "; ".join(f"{r['metric']} {r['verdict']}" for r in moved)
     summary += "."
     lines += [summary, ""]
 
@@ -437,7 +442,9 @@ def build_report(base: str, season: int) -> tuple[str, pd.DataFrame]:
         )
     lines.append("")
 
-    extras = [r for r in rows if r["metric"].startswith(("ATS ROI", "ATS win", "Over/under"))]
+    extras = [
+        r for r in rows if r["metric"].startswith(("ATS ROI", "ATS win", "Over/under"))
+    ]
     if extras:
         lines += ["## Betting diagnostics", ""]
         for row in extras:
@@ -458,9 +465,9 @@ def build_report(base: str, season: int) -> tuple[str, pd.DataFrame]:
         "",
         "- **It does** isolate the model change: same games, same training windows,",
         "  same evaluation code on both sides.",
-        "- **It does not** prove the change generalises. 136 games is one season's",
-        "  sample; a 0.05-point MAE move is smaller than the seed-to-seed variation",
-        "  of the bootstrap. Re-run on 2021–2025 before believing a small win.",
+        "- **It does not** prove the change generalises. One season is a small",
+        "  sample; a 0.05-point MAE move can be smaller than the seed-to-seed",
+        "  variation of the bootstrap. Re-run on 2021–2025 before believing a small win.",
         "- **It does not** capture harness improvements. The Tier-1 release mostly",
         "  changed *measurement* (honest fallback labels, paired intervals,",
         "  bootstrap score ranges), which by construction cannot appear as a",

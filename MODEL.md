@@ -123,6 +123,82 @@ The closing spread, total, and no-vig win probability. These are not "cheating"
 — they are the thing being forecast *around*. The model's job is to say
 something the line does not already say.
 
+### 2.5 Situational context (added 2026-12-01)
+
+A small, deliberately orthogonal context layer, built in
+`src/nflscore/situational.py` and merged by `game_id`:
+
+- **Travel and body clock:** great-circle distance from the team's home
+  stadium, signed time-zone shift, consecutive road games, kickoff hour in the
+  team's body clock, and an early-body-clock flag.
+- **Schedule spot:** off-bye, Thursday/Monday/Saturday/primetime,
+  international and neutral-site games, and high altitude (Denver and Mexico
+  City).
+- **Coach continuity:** new coach versus the prior season, tenure, and
+  in-season change flags.
+- **Referee tendencies:** shrunk prior margin and total bias, plus home-win and
+  over bias. Only that referee's *earlier* games are used.
+
+Referee assignments are often missing for future games. Missing values are
+neutral (zero), so the live card does not depend on a referee being posted; the
+feature activates once the assignment appears in the schedule.
+
+**Measured effect.** On the 2026 Weeks 1–12 walk-forward (179 games), margin MAE
+moved from 9.307 to 9.285 (paired 95% CI [−0.060, +0.016], p = 0.27) and ATS
+from 52.3% to 53.5% (ROI −0.1% to +2.1%). On the larger 2021–2025 validation
+(1,359 games), margin MAE moved from 9.743 to 9.739 (p = 0.57) and ATS from
+51.7% to 53.4% (+1.7 pp, 95% CI [−0.5, +3.9], p = 0.14). The ATS move is
+suggestive, not a proven edge; it needs to replicate on future seasons before
+it changes the production story.
+
+### 2.6 Opening-line / CLV test (added 2026-12-01)
+
+The production model is anchored to the closing line, so its backtest is not a
+betting simulation: the close did not exist when the bet had to be placed. To
+test whether the model has information the market lacks,
+`scripts/experiment_open_line.py` re-fits the same ridge model with the
+*opening* line as the anchor, using 1,010 games from 2018–2021 with opening
+lines parsed from the Sportsbook Reviews archive
+(`src/nflscore/odds_archive.py`).
+
+Results (754 test games, 2019–2021):
+
+| Metric | Open-line model | Opening line | Closing line |
+| :--- | ---: | ---: | ---: |
+| Margin MAE | 10.45 | 10.46 | 10.32 |
+| ATS win rate | 52.3% (383–349–22) | — | 51.9% |
+| CLV vs close | −0.05 pts [−0.21, +0.10] | — | — |
+| Beat-close rate | 48.3% | — | — |
+
+The model's edge does not predict the close. The regression of the line move on
+the unshrunk edge has the wrong sign (slope −0.046, p = 0.008), driven by 2019
+(p = 0.007) and absent in 2021 (p = 0.98). A permutation test shows the
+high-edge ATS (55.1% at |edge| ≥ 5) is indistinguishable from random edges
+(p = 0.13). The model is a small contrarian indicator at the open, not a source
+of closing-line value. See `outputs/open_line_experiment.md`.
+
+### 2.7 Opening-total signal (added 2026-12-01)
+
+The same test on the total is more interesting. The raw total residual predicts
+the direction of the closing total: CLV +0.23 points [0.06, 0.40], regression
+slope 0.046 (p = 0.002), and the |edge| ≥ 5 bucket is 56.1% at the open
+(permutation p = 0.03). But the pooled over/under rate is 53.4% with a 95%
+interval of [49.8%, 57.0%], the raw model's MAE is worse than the open line
+(11.15 vs 10.55), and the effect is 2020-driven. It is a lead, not a proven
+edge; `total_shrink` stays 0.0 until a walk-forward shrink study clears the
+harness. See `outputs/open_total_experiment.md`.
+
+### 2.8 Closing-line total signal (added 2026-12-02)
+
+The walk-forward replication on the closing total is not stable. The raw total
+residual's over/under lean went 53.3% on 2021–2025 (ROI +1.8%, 95% CI
+[50.7%, 56.0%]) but 44.1% in 2026 (ROI −15.7%). The fitted shrink swings from
+−0.09 to +0.59 across seasons; the best pooled shrink (0.25) improves total MAE
+by only 0.026 points, and it *hurts* 2026 (10.455 → 10.505). The 2026 failure is
+a bias: the model leaned Under on 80 games that went over by 1.5 points on
+average. `total_shrink` stays 0.0, and no O/U lean is published. See
+`outputs/total_signal_experiment.md`.
+
 ---
 
 ## 3. The estimator: ridge regression, deliberately

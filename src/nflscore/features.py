@@ -10,6 +10,7 @@ import pandas as pd
 from .config import PROCESSED, SEASONS
 from . import data as nfl
 from .build import _status_score, build_injury_features, build_qb_injury_flags
+from .situational import build_game_context
 
 # Metrics that get a 4-week rolling average (as of before the target week).
 ROLL_METRICS = [
@@ -666,6 +667,10 @@ def build_game_features(
 ) -> pd.DataFrame:
     g = _market_features(games).copy()
     g = _project_future_qbs(g)
+
+    # Pre-game context: travel, rest spots, coach continuity, referee tendencies.
+    context = build_game_context(games)
+    g = g.merge(context, on="game_id", how="left")
 
     # Home and away team state
     state_cols = [c for c in state.columns if c not in {"season", "team", "week"}]

@@ -74,6 +74,74 @@ every change, and `outputs/version_history.csv` accumulates the record.
 
 ---
 
+## 0.1 Context features implemented (2026-12-01)
+
+The first Tier-2 item is now in the repository: `src/nflscore/situational.py`
+adds travel distance, body-clock kickoff, consecutive road games, off-bye,
+primetime/international/neutral-site flags, high altitude, coach continuity, and
+shrunk referee tendencies. All are pre-game; referee tendencies use only that
+referee's earlier games.
+
+The measured effect is small and not statistically established:
+
+| Window | Metric | Before | After | 95% CI | p |
+| :--- | :--- | ---: | ---: | :--- | ---: |
+| 2026 W1–12 (179) | Margin MAE | 9.307 | 9.285 | [−0.060, +0.016] | 0.27 |
+| 2026 W1–12 (172 ATS) | ATS win rate | 52.3% | 53.5% | — | — |
+| 2021–2025 (1,359) | Margin MAE | 9.743 | 9.739 | [−0.019, +0.010] | 0.57 |
+| 2021–2025 (1,326 ATS) | ATS win rate | 51.7% | 53.4% | [−0.5, +3.9] pp | 0.14 |
+
+Do not treat the ATS move as an edge yet. It is a hypothesis for the next two
+seasons, not a strategy. The `ref_games` count was deliberately excluded from
+the model: it looked predictive in-sample but is unavailable for future games
+and was acting as a season proxy.
+
+## 0.2 Opening-line / CLV test (2026-12-01)
+
+The first market-microstructure experiment is now in the repository:
+`src/nflscore/odds_archive.py` parses the Sportsbook Reviews archive
+(2018–2021), and `scripts/experiment_open_line.py` re-anchors the model on the
+opening line.
+
+| Window | n | Open-line ATS | CLV vs close | Beat-close rate |
+| :--- | ---: | ---: | ---: | ---: |
+| 2019 | 253 | 52.7% | −0.16 pts | 44.2% |
+| 2020 | 249 | 52.9% | −0.11 pts | 48.7% |
+| 2021 | 252 | 51.4% | +0.11 pts | 52.2% |
+| Pooled | 754 | 52.3% | −0.05 pts [−0.21, +0.10] | 48.3% |
+
+No edge. The model barely beats the opening line's MAE (10.45 vs 10.46) and is
+worse than the closing line (10.32). The high-edge buckets look better at the
+open (55.1% at |edge| ≥ 5) but the edge is uncorrelated with the actual result
+(r = 0.05, p = 0.47) and CLV gets worse as the edge grows. The negative CLV
+slope is 2019-driven and absent in 2021.
+
+**Implication:** adding more team-efficiency features to the game-spread model
+is not the path. The next experiments should target a less efficient market
+(player props, team totals) or information that arrives after the open (late
+inactives, weather forecasts, timestamped line movement). Do not re-test the
+same hypothesis on the same archive.
+
+**Follow-up: opening total.** The same test on totals is more promising. The
+raw total residual predicts the direction of the close: CLV +0.23 points
+[0.06, 0.40], slope 0.046 (p = 0.002), and the |edge| ≥ 5 bucket is 56.1% at
+the open (permutation p = 0.03). But the pooled over/under rate is 53.4% with a
+95% interval of [49.8%, 57.0%], the raw model's MAE is worse than the open line
+(11.15 vs 10.55), and the effect is 2020-driven. It is a lead, not a proven
+edge. The next step is a walk-forward total-shrink study, not a production
+change.
+
+**Closing-line replication (2026-12-02).** The signal does not survive on the
+closing line. The raw total residual went 53.3% O/U on 2021–2025 (ROI +1.8%,
+95% CI [50.7, 56.0]) but 44.1% in 2026 (−15.7% ROI). The fitted shrink ranges
+from −0.09 to +0.59; the best pooled shrink (0.25) improves total MAE by only
+0.026 points and hurts 2026. The 2026 failure is a systematic Under bias: 80
+Under leans went over by 1.5 points on average. Keep `total_shrink = 0.0` and
+do not publish leans. The next total attempt needs a bias-aware/rolling
+intercept; otherwise move to a different market.
+
+---
+
 ## TL;DR of the original plan (pre-Tier-1)
 
 1. **The model is well-built, but the residual model has no measurable edge over the closing line.** The hybrid's 2026 winner accuracy is 67.5% vs 65.8% for the market — a two-game difference (McNemar p ≈ 0.5). Paired bootstrap differences in margin/total MAE are centered on zero. The predicted-residual correlation is ~0.03–0.06, and the predicted-residual deciles are non-monotonic.

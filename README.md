@@ -1,8 +1,8 @@
 # NFL Score Model
 
 Predicts NFL game winners and exact scores from nflverse data: team efficiency,
-player performance, player-on-player matchups, injuries, weather, Elo, and
-market context.
+player performance, player-on-player matchups, injuries, travel/body-clock,
+weather, coach continuity, referee tendencies, Elo, and market context.
 
 The model is built for **margin and total**, then converts those into scores:
 
@@ -26,6 +26,25 @@ two-game difference (McNemar p ≈ 0.5), and its margin/total/Brier intervals al
 span zero. **It is not a demonstrated betting edge.** The paired evaluation —
 bootstrap intervals, McNemar, Diebold–Mariano, ATS/over ROI at −110, and
 calibration bins — is in [`outputs/evaluation.md`](outputs/evaluation.md).
+
+The table above is the original Tier-1 window. As of 2026-12-01 (Weeks 1–12,
+179 games), the hybrid is 69.1% winners, 9.29 margin MAE, 10.46 total MAE,
+7.25 score MAE; the closing line is 68.5%, 9.31, 10.46, 7.26. The ATS lean is
+53.5% (ROI +2.1%, 95% CI [−12.3%, +16.5%]) — still not a proven edge.
+
+An opening-line/CLV test on 2018–2021 found the same thing: 52.3% ATS at the
+open, −0.05 points of CLV, and no relationship between the model's edge and the
+close. The model is not beating the number that is actually available before
+kickoff. See
+[`outputs/open_line_experiment.md`](outputs/open_line_experiment.md).
+
+The total market is more interesting at the open: the raw total model's edge
+predicts the move from the open to the close (CLV +0.23 points [0.06, 0.40]).
+But on the closing line the lean is not stable: 53.3% O/U on 2021–2025, then
+44.1% in 2026 with a systematic Under bias. `total_shrink` stays 0.0 and no O/U
+lean is published. See
+[`outputs/open_total_experiment.md`](outputs/open_total_experiment.md) and
+[`outputs/total_signal_experiment.md`](outputs/total_signal_experiment.md).
 [`outputs/report.md`](outputs/report.md) is the earlier narrative study and
 reflects the pre-Tier-1 model.
 
@@ -75,6 +94,9 @@ python -m nflscore.build       # team-game table from play-by-play
 python -m nflscore.features    # leakage-safe weekly state + game features
 python -m nflscore.backtest    # 2021-2025 validation + current-season replay
 python scripts/evaluate.py     # paired CIs, McNemar, DM, ATS ROI, calibration
+python scripts/experiment_open_line.py  # opening-line / CLV test (2018-2021)
+python scripts/experiment_open_total.py # opening-total / CLV test (2018-2021)
+python scripts/experiment_total_signal.py # closing-line total O/U and shrink
 python -m nflscore.predict     # next unplayed week (CSV)
 python -m nflscore.weekly      # next unplayed week (CSV + markdown card)
 python -m nflscore.grade --week 9   # grade saved picks after finals
@@ -162,6 +184,15 @@ python scripts/download_all.py --refresh --season 2026
 - `outputs/evaluation.md` / `outputs/evaluation.json` — the current paired
   evaluation: bootstrap CIs, McNemar, Diebold–Mariano, ATS/over ROI, and
   calibration for the blend, model, and market probabilities.
+- `outputs/open_line_experiment.md` / `outputs/open_line_experiment.json` — the
+  opening-line / CLV test: open-line ATS, closing-line value, and permutation
+  checks on 2018–2021.
+- `outputs/open_total_experiment.md` / `outputs/open_total_experiment.json` —
+  the opening-total / CLV test: over/under rate, closing-line value, and
+  permutation checks on 2018–2021.
+- `outputs/total_signal_experiment.md` / `.json` — the closing-line total
+  signal: O/U record, calibration slope, shrink sensitivity, and the 2026
+  regime break.
 - `outputs/report.md` — the earlier fixed methodology/validation/backtest
   narrative. It describes the pre-Tier-1 model; use `evaluation.md` for current
   numbers.
@@ -197,7 +228,8 @@ out-of-fold log loss. Score ranges and cover/over probabilities come from a
 out-of-fold predictions, so the distribution is coherent and conditional on the
 game. Feature families include EPA/pass/rush splits, success rate, pace,
 points/drive, red-zone efficiency, QB availability and quality, WR1/RB1/pass-rush
-matchups, injuries, rest/weather, Elo, and the closing line.
+matchups, injuries, travel/body-clock, rest/weather, coach continuity,
+referee tendencies, Elo, and the closing line.
 
 ## Notes
 

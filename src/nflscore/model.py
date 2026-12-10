@@ -133,6 +133,30 @@ def _situational_cols(df: pd.DataFrame) -> list[str]:
     ]
 
 
+def _context_cols(df: pd.DataFrame) -> list[str]:
+    """Travel, schedule spot, coach continuity, and referee tendencies."""
+    return [
+        c
+        for c in [
+            "travel_miles_diff",
+            "tz_shift_diff",
+            "consecutive_road_diff",
+            "early_body_clock_diff",
+            "off_bye_diff",
+            "coach_change_diff",
+            "coach_tenure_diff",
+            "new_coach_diff",
+            "is_primetime",
+            "is_international",
+            "neutral_site",
+            "is_high_altitude",
+            "ref_margin_bias",
+            "ref_total_bias",
+        ]
+        if c in df.columns
+    ]
+
+
 def margin_features(df: pd.DataFrame) -> list[str]:
     """Features for the margin-residual model (matchups + QB + injuries).
 
@@ -140,7 +164,7 @@ def margin_features(df: pd.DataFrame) -> list[str]:
     kept for the total model, where they describe the overall game environment.
     """
     inj = [c for c in _injury_cols(df) if not c.endswith("_sum")]
-    return _dedupe(_matchup_cols(df) + _qb_cols(df) + inj)
+    return _dedupe(_matchup_cols(df) + _qb_cols(df) + inj + _context_cols(df))
 
 
 def total_features(df: pd.DataFrame) -> list[str]:
@@ -151,6 +175,7 @@ def total_features(df: pd.DataFrame) -> list[str]:
         + _qb_cols(df)
         + _injury_cols(df)
         + _situational_cols(df)
+        + _context_cols(df)
         + (["elo_diff"] if "elo_diff" in df.columns else [])
     )
 
@@ -211,7 +236,6 @@ def prob_from_margin(margin, sigma: float) -> np.ndarray:
     """Normal-approximation win probability (ties get no special credit)."""
     z = np.asarray(margin, dtype=float) / sigma
     return np.array([0.5 * (1 + erf(v / sqrt(2))) for v in z])
-
 
 
 @dataclass
@@ -352,14 +376,12 @@ class NFLModel:
             margin_model.fit(tr[mf], tr["resid_margin"])
             total_model = make_ridge(self.config.total_alpha)
             total_model.fit(tr[tf], tr["resid_total"])
-            pred["pred_margin"][te_idx] = (
-                te["market_margin"].to_numpy(dtype=float)
-                + self.config.margin_shrink * margin_model.predict(te[mf])
-            )
-            pred["pred_total"][te_idx] = (
-                te["market_total"].to_numpy(dtype=float)
-                + self.config.total_shrink * total_model.predict(te[tf])
-            )
+            pred["pred_margin"][te_idx] = te["market_margin"].to_numpy(
+                dtype=float
+            ) + self.config.margin_shrink * margin_model.predict(te[mf])
+            pred["pred_total"][te_idx] = te["market_total"].to_numpy(
+                dtype=float
+            ) + self.config.total_shrink * total_model.predict(te[tf])
 
             pure_margin = make_ridge(self.config.margin_alpha)
             pure_margin.fit(tr[pf], tr["margin"])
@@ -509,9 +531,7 @@ class NFLModel:
         out["ats_pick"] = np.where(
             out["model_edge"].isna(),
             np.nan,
-            np.where(
-                out["model_edge"] > 0, out["home_team"], out["away_team"]
-            ),
+            np.where(out["model_edge"] > 0, out["home_team"], out["away_team"]),
         )
         out["ats_play"] = np.where(
             out["model_edge"].abs() >= self.config.ats_min_edge,

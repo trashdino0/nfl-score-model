@@ -78,6 +78,8 @@ SLIM_COLS = [
     "naive_total",
     "naive_win_prob",
     "model_edge",
+    "resid_margin_pred",
+    "resid_total_pred",
     "ats_pick",
     "ats_play",
     "home_qb_name",
@@ -233,7 +235,9 @@ def run() -> None:
         .round(3)
         .to_string()
     )
-    print(f"\n=== {season} weekly walk-forward, Weeks {min(completed)}-{max(completed)} pooled ===")
+    print(
+        f"\n=== {season} weekly walk-forward, Weeks {min(completed)}-{max(completed)} pooled ==="
+    )
     print(summary.round(3).to_string(index=False))
     print("\n=== 2026 per week ===")
     print(week_table.round(3).to_string(index=False))
